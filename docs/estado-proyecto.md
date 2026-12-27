@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-12-27  
 **Ubicación de la app:** pps/web  
-**Stack actual:** Next.js 15 (App Router) + React + TypeScript + Prisma + SQLite (desarrollo) + Zod + Vitest
+**Stack actual:** Next.js 15 (App Router) + React + TypeScript + Prisma + PostgreSQL (Neon vía Vercel Marketplace) + Zod + Vitest
 
 ## Resumen
 Se implementó un MVP funcional de una web responsive (mobile-first) para gestión de finanzas personales multiusuario, con aislamiento de datos por usuario. Cada movimiento confirmado actualiza saldos e indicadores del periodo.
@@ -93,7 +93,8 @@ pm run build).
 ## 2. Pendiente / faltante
 
 ### 2.1 Prioridad alta (antes de producción)
-- [ ] Migrar a PostgreSQL (gestionado) + Docker Compose para dev/prod; ajustar datasource/migraciones.
+- [x] Migración a PostgreSQL gestionado (Neon vía Vercel Marketplace) + configuración de `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `JWT_SECRET` y `JWT_REFRESH_SECRET` en Vercel.
+- [ ] Docker Compose opcional para entorno Postgres 100% offline.
 - [ ] Hardening de auth: rate limiting en /api/auth/*, bloqueo progresivo por intentos fallidos, política de contraseñas reforzada.
 - [ ] Cambiar hash a Argon2id (recomendado; hoy es bcryptjs por compatibilidad local).
 - [ ] Recuperación de contraseña / verificación de correo / cambio de contraseña.
@@ -129,7 +130,7 @@ pm audit y actualización de dependencias.
 - [ ] PWA/offline (fase posterior).
 
 ### 2.4 Decisiones / pendientes técnicos conocidos
-- [ ] Actualmente se usa SQLite para desarrollo local; el diseño objetivo es PostgreSQL.
+- [x] Migrado de SQLite a PostgreSQL gestionado (Neon en Vercel Marketplace).
 - [ ] El hash actual es bcryptjs; objetivo recomendado: Argon2id.
 - [ ] Compras con tarjeta: se registran como movimiento de tarjeta (y afectan cupo/presupuesto según implementación actual); validar la regla final de "gasto contado al comprar vs. al pagar" y unificar reportes.
 - [ ] RecurringRule está en el esquema pero sin funcionalidad de ejecución (el ingreso base se muestra como planificado; el registro real es manual).
@@ -179,6 +180,8 @@ pm run dev
   - Para producción usar PostgreSQL gestionado y ejecutar prisma migrate deploy (SQLite no es apto para serverless).
 - Ver README.md en la raíz.
 ## 6. Cambios recientes (2026-12-27)
+
+- **Base de datos en producción (Neon PostgreSQL + Vercel Marketplace):** se migró `apps/web/prisma/schema.prisma` y las migraciones de Prisma de SQLite a PostgreSQL (`20261227194500_init_postgres`), usando `DATABASE_URL` (pooled) y `DATABASE_URL_UNPOOLED` (directa) provistas por Neon en Vercel. Se configuraron `JWT_SECRET` y `JWT_REFRESH_SECRET` en Vercel (Production, Preview y Development) y se aplicó `prisma migrate deploy` sobre Neon.
 
 - **Periodo mensual corregido:** el periodo "mensual" ahora corresponde estrictamente al **mes calendario actual** ([día 1 del mes, día 1 del mes siguiente)), sin incluir días del mes siguiente. Esto evita que movimientos se filtren en un periodo equivocado.
 - **Movimientos futuros separados de recientes:** en Dashboard y Movimientos se muestran en secciones distintas.
