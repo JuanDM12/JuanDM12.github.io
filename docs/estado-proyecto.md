@@ -171,14 +171,13 @@ pm run dev
 
 ## 7. Deploy
 - **No compatible con GitHub Pages**: la app tiene API routes, auth y DB (requiere runtime server).
-- **Recomendado: Vercel** (rama deploy/vercel preparada).
-  - Configurar **Root Directory** = pps/web en Vercel (o usar ercel.json de la raíz).
+- **Recomendado: Vercel**.
+  - Configurar **Root Directory** = pps/web en Vercel.
+  - **No** usar comandos con --prefix apps/web cuando Root Directory ya es pps/web (duplica la ruta y causa ENOENT .../apps/web/apps/web/package.json, exit 254).
+  - Dejar install/build/output por defecto; pps/web/package.json ejecuta prisma generate en postinstall y uild.
   - Variables de entorno: DATABASE_URL, JWT_SECRET, JWT_REFRESH_SECRET.
-  - Build: prisma generate && next build (configurado en pps/web/package.json).
-  - Para producción usar PostgreSQL gestionado y ejecutar prisma migrate deploy.
+  - Para producción usar PostgreSQL gestionado y ejecutar prisma migrate deploy (SQLite no es apto para serverless).
 - Ver README.md en la raíz.
-
-
 ## 6. Cambios recientes (2026-12-27)
 
 - **Periodo mensual corregido:** el periodo "mensual" ahora corresponde estrictamente al **mes calendario actual** ([día 1 del mes, día 1 del mes siguiente)), sin incluir días del mes siguiente. Esto evita que movimientos se filtren en un periodo equivocado.
