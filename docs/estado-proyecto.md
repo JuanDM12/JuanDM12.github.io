@@ -169,6 +169,15 @@ pm run dev
 2. Completar CRUD/edición y recurrentes/alertas.
 3. Agregar pruebas E2E y CI/CD.
 
+## 7. Deploy
+- **No compatible con GitHub Pages**: la app tiene API routes, auth y DB (requiere runtime server).
+- **Recomendado: Vercel** (rama deploy/vercel preparada).
+  - Configurar **Root Directory** = pps/web en Vercel (o usar ercel.json de la raíz).
+  - Variables de entorno: DATABASE_URL, JWT_SECRET, JWT_REFRESH_SECRET.
+  - Build: prisma generate && next build (configurado en pps/web/package.json).
+  - Para producción usar PostgreSQL gestionado y ejecutar prisma migrate deploy.
+- Ver README.md en la raíz.
+
 
 ## 6. Cambios recientes (2026-12-27)
 
