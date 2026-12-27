@@ -1,0 +1,278 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String   @id @default(cuid())
+  email            String   @unique
+  passwordHash     String
+  name             String
+  currency         String   @default("COP")
+  timezone         String   @default("America/Bogota")
+  incomeFrequency  String   @default("MONTHLY") // WEEKLY | BIWEEKLY | MONTHLY
+  biweeklyMode     String?  // CALENDAR_DAYS | EVERY_14_DAYS
+  anchorDay1       Int      @default(1)
+  anchorDay2       Int?
+  anchorStartDate  String?  // YYYY-MM-DD for EVERY_14_DAYS
+  baseIncomeAmount Decimal?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  refreshTokens RefreshToken[]
+  accounts      Account[]
+  categories    Category[]
+  budgets       Budget[]
+  transactions  Transaction[]
+  recurringRules RecurringRule[]
+  debts         Debt[]
+  debtPayments  DebtPayment[]
+  creditCards   CreditCard[]
+  cardMovements CardMovement[]
+  auditLogs     AuditLog[]
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  userAgent String?
+  ipHash    String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Account {
+  id             String   @id @default(cuid())
+  userId         String
+  name           String
+  type           String   // CASH | BANK | WALLET | OTHER
+  openingBalance Decimal  @default(0)
+  currentBalance Decimal  @default(0)
+  isActive       Boolean  @default(true)
+  deletedAt      DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  recurringRules RecurringRule[]
+
+  @@index([userId])
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  kind      String   // INCOME | EXPENSE
+  isFixed   Boolean  @default(false)
+  color     String?
+  icon      String?
+  deletedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  budgets      Budget[]
+  transactions Transaction[]
+  recurringRules RecurringRule[]
+  cardMovements CardMovement[]
+
+  @@index([userId, kind])
+}
+
+model Budget {
+  id              String   @id @default(cuid())
+  userId          String
+  categoryId      String
+  periodFrequency String   // WEEKLY | BIWEEKLY | MONTHLY
+  limitAmount     Decimal
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, categoryId, periodFrequency])
+  @@index([userId])
+}
+
+model Transaction {
+  id                String   @id @default(cuid())
+  userId            String
+  accountId         String
+  categoryId        String?
+  type              String   // INCOME | EXPENSE | TRANSFER_OUT | TRANSFER_IN | DEBT_PAYMENT | CARD_PAYMENT
+  status            String   @default("CONFIRMED") // PENDING | CONFIRMED | VOID
+  amount            Decimal
+  occurredAt        DateTime
+  occurredLocalDate String   // YYYY-MM-DD in user's timezone
+  description       String?
+  notes             String?
+  transferGroupId   String?
+  relatedDebtId     String?
+  relatedCardId     String?
+  recurringRuleId   String?
+  deletedAt         DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account  Account  @relation(fields: [accountId], references: [id])
+  category Category? @relation(fields: [categoryId], references: [id])
+  relatedDebt Debt? @relation(fields: [relatedDebtId], references: [id])
+  relatedCard CreditCard? @relation(fields: [relatedCardId], references: [id])
+  recurringRule RecurringRule? @relation(fields: [recurringRuleId], references: [id])
+  debtPayments DebtPayment[]
+  cardMovements CardMovement[]
+
+  @@index([userId, occurredLocalDate])
+  @@index([userId, accountId, occurredLocalDate])
+  @@index([userId, categoryId, occurredLocalDate])
+  @@index([userId, type, occurredLocalDate])
+  @@index([userId, transferGroupId])
+}
+
+model RecurringRule {
+  id            String   @id @default(cuid())
+  userId        String
+  accountId     String
+  categoryId    String?
+  type          String
+  amount        Decimal
+  frequency     String   // WEEKLY | BIWEEKLY | MONTHLY
+  dayOfMonth    Int?
+  weekday       Int?
+  nextRunDate   String   // YYYY-MM-DD
+  endDate       String?
+  autoConfirm   Boolean  @default(false)
+  isActive      Boolean  @default(true)
+  lastGeneratedAt DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account  Account  @relation(fields: [accountId], references: [id])
+  category Category? @relation(fields: [categoryId], references: [id])
+  transactions Transaction[]
+
+  @@index([userId, isActive, nextRunDate])
+}
+
+model Debt {
+  id               String   @id @default(cuid())
+  userId           String
+  name             String
+  principalAmount  Decimal
+  currentBalance   Decimal
+  interestRate     Decimal?
+  rateType         String?  // EA | MV | NOMINAL_ANNUAL | PERIODIC
+  paymentFrequency String   // WEEKLY | BIWEEKLY | MONTHLY
+  installmentAmount Decimal
+  startDate        String   // YYYY-MM-DD
+  nextDueDate      String?
+  termMonths       Int?
+  status           String   @default("ACTIVE") // ACTIVE | PAID | ARCHIVED
+  notes            String?
+  deletedAt        DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments     DebtPayment[]
+  transactions Transaction[]
+
+  @@index([userId, status])
+}
+
+model DebtPayment {
+  id               String   @id @default(cuid())
+  userId           String
+  debtId           String
+  transactionId    String?
+  paidAt           String   // YYYY-MM-DD
+  amount           Decimal
+  interestApplied  Decimal  @default(0)
+  principalApplied Decimal  @default(0)
+  balanceAfter     Decimal
+  createdAt        DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  debt        Debt        @relation(fields: [debtId], references: [id], onDelete: Cascade)
+  transaction Transaction? @relation(fields: [transactionId], references: [id])
+
+  @@index([userId, debtId, paidAt])
+}
+
+model CreditCard {
+  id             String   @id @default(cuid())
+  userId         String
+  name           String
+  creditLimit    Decimal
+  currentBalance Decimal  @default(0)
+  interestRate   Decimal?
+  rateType       String?  // EA | MV | NOMINAL_ANNUAL | PERIODIC
+  cutoffDay      Int
+  dueDay         Int
+  minPaymentType String   @default("PERCENT_OF_BALANCE")
+  minPaymentValue Decimal @default(5)
+  status         String   @default("ACTIVE")
+  deletedAt      DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movements    CardMovement[]
+  transactions Transaction[]
+
+  @@index([userId, status])
+}
+
+model CardMovement {
+  id            String   @id @default(cuid())
+  userId        String
+  cardId        String
+  categoryId    String?
+  transactionId String?
+  type          String   // PURCHASE | PAYMENT | FEE | INTEREST | ADJUSTMENT
+  amount        Decimal
+  occurredAt    String   // YYYY-MM-DD
+  occurredLocalDate String // YYYY-MM-DD (same as occurredAt, kept for consistency)
+  description   String?
+  createdAt     DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card        CreditCard  @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  category    Category?   @relation(fields: [categoryId], references: [id])
+  transaction Transaction? @relation(fields: [transactionId], references: [id])
+
+  @@index([userId, cardId, occurredAt])
+  @@index([userId, occurredLocalDate])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String
+  entityType String
+  entityId   String
+  action     String   // CREATE | UPDATE | DELETE | VOID
+  beforeData String?  // JSON string
+  afterData  String?  // JSON string
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, entityType, entityId, createdAt])
+}
